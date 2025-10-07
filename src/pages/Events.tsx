@@ -2,75 +2,18 @@ import { Calendar, MapPin, Trophy, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-
-// Import tournament posters
-import bgmiShowdownPoster from '@/assets/bgmi-showdown-poster.jpg';
-import engineersCupPoster from '@/assets/engineers-cup-poster.jpg';
-import proLeaguePoster from '@/assets/pro-league-poster.jpg';
+import { useState, useEffect } from 'react';
+import { getTournaments, type Tournament } from '@/lib/localStorage';
 
 const Events = () => {
-  // Tournament data with posters
-  const upcomingEvents = [
-    {
-      id: 1,
-      name: 'BGMI Showdown 2025',
-      date: '15 March 2025',
-      time: '6:00 PM IST',
-      location: 'Mumbai Gaming Arena',
-      prizePool: '₹5,00,000',
-      teamsRegistered: 64,
-      maxTeams: 128,
-      status: 'Registration Open',
-      poster: bgmiShowdownPoster,
-      description: 'The ultimate BGMI tournament featuring the best teams across India competing for glory and massive prize pool.',
-      registrationFee: 249
-    },
-    {
-      id: 2,
-      name: 'Engineers Cup Championship',
-      date: '22 March 2025', 
-      time: '7:00 PM IST',
-      location: 'Online Tournament',
-      prizePool: '₹2,50,000',
-      teamsRegistered: 32,
-      maxTeams: 64,
-      status: 'Registration Open',
-      poster: engineersCupPoster,
-      description: 'Exclusive tournament for engineering students and professionals. Show your tactical prowess.',
-      registrationFee: 249
-    },
-    {
-      id: 3,
-      name: 'Pro League Qualifiers',
-      date: '5 April 2025',
-      time: '5:00 PM IST', 
-      location: 'Delhi Convention Center',
-      prizePool: '₹7,50,000',
-      teamsRegistered: 0,
-      maxTeams: 256,
-      status: 'Coming Soon',
-      poster: proLeaguePoster,
-      description: 'Qualify for the prestigious Pro League championship. Only the best make it through.',
-      registrationFee: 249
-    }
-  ];
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
 
-  const pastEvents = [
-    {
-      id: 4,
-      name: 'Winter Championship 2024',
-      date: '15 December 2024',
-      time: '6:00 PM IST',
-      location: 'Bangalore Gaming Hub',
-      prizePool: '₹3,00,000',
-      teamsRegistered: 128,
-      maxTeams: 128,
-      status: 'Completed',
-      poster: bgmiShowdownPoster,
-      description: 'The winter finale tournament that brought together top BGMI teams.',
-      registrationFee: 199
-    }
-  ];
+  useEffect(() => {
+    setTournaments(getTournaments());
+  }, []);
+
+  const upcomingEvents = tournaments.filter(t => t.status === 'upcoming');
+  const pastEvents = tournaments.filter(t => t.status === 'past');
 
   return (
     <div className="pt-16 min-h-screen bg-background">
@@ -121,16 +64,16 @@ const Events = () => {
                     </div>
                     <div className="flex items-center gap-2">
                       <Users size={16} />
-                      <span>{event.teamsRegistered}/{event.maxTeams} Teams</span>
+                      <span>{event.registeredTeams || 0}/{event.registeredTeams || 0} Teams</span>
                     </div>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                      event.status === 'Registration Open' 
+                      event.status === 'upcoming' 
                         ? 'bg-green-100 text-green-800' 
                         : 'bg-yellow-100 text-yellow-800'
                     }`}>
-                      {event.status}
+                      {event.status === 'upcoming' ? 'Registration Open' : 'Coming Soon'}
                     </span>
                     <Link to={`/tournament/${event.id}`}>
                       <Button variant="default" size="sm">
@@ -179,12 +122,12 @@ const Events = () => {
                     </div>
                     <div className="flex items-center gap-2">
                       <Users size={16} />
-                      <span>{event.teamsRegistered} Teams Participated</span>
+                      <span>{event.registeredTeams || 0} Teams Participated</span>
                     </div>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">
-                      {event.status}
+                      Completed
                     </span>
                     <Link to={`/tournament/${event.id}`}>
                       <Button variant="outline" size="sm">

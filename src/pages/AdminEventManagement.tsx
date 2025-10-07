@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,76 +8,23 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Edit, Trash2, Calendar, Trophy, MapPin, Upload, Users } from 'lucide-react';
-
-interface Tournament {
-  id: string;
-  name: string;
-  date: string;
-  time: string;
-  location: string;
-  prizePool: string;
-  registrationFee: number;
-  maxTeams: number;
-  teamsRegistered: number;
-  status: 'Registration Open' | 'Coming Soon' | 'Completed';
-  poster: string;
-  description: string;
-  rules: string;
-}
+import {
+  getTournaments,
+  addTournament,
+  updateTournament as updateTournamentInStorage,
+  deleteTournament as deleteTournamentFromStorage,
+  type Tournament
+} from '@/lib/localStorage';
 
 const AdminEventManagement = () => {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Tournament | null>(null);
-  
-  // Mock data - will be replaced with Supabase data
-  const [tournaments, setTournaments] = useState<Tournament[]>([
-    {
-      id: '1',
-      name: 'BGMI Showdown 2025',
-      date: '15 March 2025',
-      time: '6:00 PM IST',
-      location: 'Mumbai Gaming Arena',
-      prizePool: '₹5,00,000',
-      registrationFee: 249,
-      maxTeams: 128,
-      teamsRegistered: 64,
-      status: 'Registration Open',
-      poster: '/src/assets/bgmi-showdown-poster.jpg',
-      description: 'The ultimate BGMI tournament featuring the best teams across India competing for glory and massive prize pool.',
-      rules: 'Standard BGMI tournament rules apply. Teams must have 4 players + 1 substitute.'
-    },
-    {
-      id: '2',
-      name: 'Engineers Cup Championship',
-      date: '22 March 2025',
-      time: '7:00 PM IST',
-      location: 'Online Tournament',
-      prizePool: '₹2,50,000',
-      registrationFee: 249,
-      maxTeams: 64,
-      teamsRegistered: 32,
-      status: 'Registration Open',
-      poster: '/src/assets/engineers-cup-poster.jpg',
-      description: 'Exclusive tournament for engineering students and professionals. Show your tactical prowess.',
-      rules: 'Only engineering students/professionals allowed. Proof of education required during registration.'
-    },
-    {
-      id: '3',
-      name: 'Pro League Qualifiers',
-      date: '5 April 2025',
-      time: '5:00 PM IST',
-      location: 'Delhi Convention Center',
-      prizePool: '₹7,50,000',
-      registrationFee: 249,
-      maxTeams: 256,
-      teamsRegistered: 0,
-      status: 'Coming Soon',
-      poster: '/src/assets/pro-league-poster.jpg',
-      description: 'Qualify for the prestigious Pro League championship. Only the best make it through.',
-      rules: 'Qualification round for Pro League. Winners advance to main championship.'
-    }
-  ]);
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
+
+  useEffect(() => {
+    setTournaments(getTournaments());
+  }, []);
 
   const [formData, setFormData] = useState({
     name: '',

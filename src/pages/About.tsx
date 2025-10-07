@@ -1,21 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { getTeamMembers, type TeamMember } from '@/lib/localStorage';
 
 const About = () => {
-  // Mock team data - 12 core members
-  const teamMembers = [
-    { id: 1, name: 'Arjun Sharma', role: 'Founder & CEO', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=arjun' },
-    { id: 2, name: 'Priya Patel', role: 'Tech Lead', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=priya' },
-    { id: 3, name: 'Rohit Kumar', role: 'Marketing Lead', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=rohit' },
-    { id: 4, name: 'Sneha Reddy', role: 'Operations Manager', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=sneha' },
-    { id: 5, name: 'Vikram Singh', role: 'Tournament Director', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=vikram' },
-    { id: 6, name: 'Anita Gupta', role: 'Community Manager', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=anita' },
-    { id: 7, name: 'Rajesh Nair', role: 'Broadcast Lead', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=rajesh' },
-    { id: 8, name: 'Kavya Iyer', role: 'Content Creator', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=kavya' },
-    { id: 9, name: 'Amit Joshi', role: 'Sponsor Relations', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=amit' },
-    { id: 10, name: 'Deepika Rao', role: 'Event Coordinator', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=deepika' },
-    { id: 11, name: 'Karthik Menon', role: 'Technical Support', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=karthik' },
-    { id: 12, name: 'Meera Shah', role: 'Finance Manager', image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=meera' }
-  ];
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+
+  useEffect(() => {
+    setTeamMembers(getTeamMembers());
+  }, []);
 
   return (
     <div className="pt-16">
@@ -58,11 +49,19 @@ const About = () => {
                 className="bg-white rounded-xl p-6 text-center shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
               >
                 <div className="w-24 h-24 mx-auto mb-4 rounded-full overflow-hidden bg-esports-grey-light">
-                  <img 
-                    src={member.image} 
-                    alt={member.name}
-                    className="w-full h-full object-cover filter grayscale hover:grayscale-0 transition-all duration-300"
-                  />
+                  {member.photo && member.photo !== '/placeholder.svg' ? (
+                    <img 
+                      src={member.photo} 
+                      alt={member.name}
+                      className="w-full h-full object-cover filter grayscale hover:grayscale-0 transition-all duration-300"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-esports-grey-light">
+                      <span className="text-2xl font-bold text-esports-grey">
+                        {member.name.charAt(0)}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <h3 className="text-lg font-bold text-esports-black mb-1">
                   {member.name}

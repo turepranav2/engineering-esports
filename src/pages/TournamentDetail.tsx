@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Calendar, MapPin, Trophy, Users, ArrowLeft, CreditCard } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,16 +6,20 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-
-// Import tournament posters
-import bgmiShowdownPoster from '@/assets/bgmi-showdown-poster.jpg';
-import engineersCupPoster from '@/assets/engineers-cup-poster.jpg';
-import proLeaguePoster from '@/assets/pro-league-poster.jpg';
+import { getTournamentById, addRegistration, type Tournament } from '@/lib/localStorage';
 
 const TournamentDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [tournament, setTournament] = useState<Tournament | null>(null);
+  
+  useEffect(() => {
+    if (id) {
+      const tournamentData = getTournamentById(id);
+      setTournament(tournamentData);
+    }
+  }, [id]);
   
   const [formData, setFormData] = useState({
     teamName: '',
@@ -30,87 +34,6 @@ const TournamentDetail = () => {
   });
 
   const [showPayment, setShowPayment] = useState(false);
-
-  // Tournament data (in real app, this would come from API/database)
-  const tournaments = {
-    1: {
-      id: 1,
-      name: 'BGMI Showdown 2025',
-      date: '15 March 2025',
-      time: '6:00 PM IST',
-      location: 'Mumbai Gaming Arena',
-      prizePool: '₹5,00,000',
-      teamsRegistered: 64,
-      maxTeams: 128,
-      status: 'Registration Open',
-      poster: bgmiShowdownPoster,
-      description: 'The ultimate BGMI tournament featuring the best teams across India competing for glory and massive prize pool. This tournament will test your skills, strategy, and teamwork.',
-      registrationFee: 249,
-      rules: [
-        'Teams must have 4-6 players with 1 substitute',
-        'All players must be above 16 years of age',
-        'Fair play and no cheating policy strictly enforced',
-        'Tournament format: Squad matches with elimination rounds'
-      ]
-    },
-    2: {
-      id: 2,
-      name: 'Engineers Cup Championship',
-      date: '22 March 2025', 
-      time: '7:00 PM IST',
-      location: 'Online Tournament',
-      prizePool: '₹2,50,000',
-      teamsRegistered: 32,
-      maxTeams: 64,
-      status: 'Registration Open',
-      poster: engineersCupPoster,
-      description: 'Exclusive tournament for engineering students and professionals. Show your tactical prowess and engineering mindset in the battlefield.',
-      registrationFee: 249,
-      rules: [
-        'Open to engineering students and professionals only',
-        'Valid student ID or employment proof required',
-        'Teams must have 4-6 players',
-        'Online format with multiple rounds'
-      ]
-    },
-    3: {
-      id: 3,
-      name: 'Pro League Qualifiers',
-      date: '5 April 2025',
-      time: '5:00 PM IST', 
-      location: 'Delhi Convention Center',
-      prizePool: '₹7,50,000',
-      teamsRegistered: 0,
-      maxTeams: 256,
-      status: 'Coming Soon',
-      poster: proLeaguePoster,
-      description: 'Qualify for the prestigious Pro League championship. Only the best make it through this intense qualification tournament.',
-      registrationFee: 249,
-      rules: [
-        'Invitation only tournament',
-        'Teams must have previous tournament experience',
-        'Strict performance criteria for qualification',
-        'Multi-stage elimination format'
-      ]
-    },
-    4: {
-      id: 4,
-      name: 'Winter Championship 2024',
-      date: '15 December 2024',
-      time: '6:00 PM IST',
-      location: 'Bangalore Gaming Hub',
-      prizePool: '₹3,00,000',
-      teamsRegistered: 128,
-      maxTeams: 128,
-      status: 'Completed',
-      poster: bgmiShowdownPoster,
-      description: 'The winter finale tournament that brought together top BGMI teams.',
-      registrationFee: 199,
-      rules: []
-    }
-  };
-
-  const tournament = tournaments[parseInt(id!) as keyof typeof tournaments];
 
   if (!tournament) {
     return (
@@ -149,7 +72,33 @@ const TournamentDetail = () => {
   };
 
   const handlePayment = () => {
-    // Simulate payment processing
+    if (!tournament) return;
+
+    // Create registration record
+    const registration = {
+      id: Date.now().toString(),
+      tournamentId: tournament.id,
+      tournamentName: tournament.name,
+      teamName: formData.teamName,
+      playerNames: [
+        formData.captainName,
+        formData.player1,
+        formData.player2,
+        formData.player3,
+        formData.player4,
+        formData.player5
+      ].filter(name => name.trim()),
+      contactNumber: formData.contactNumber,
+      email: formData.email,
+      registrationDate: new Date().toISOString().split('T')[0],
+      paymentStatus: 'completed' as const,
+      amount: tournament.registrationFee,
+    };
+
+    // Save registration to localStorage
+    addRegistration(registration);
+
+    // Show success message
     toast({
       title: "Registration Successful!",
       description: "Your team has been registered successfully. See you at the battlefield!",
@@ -231,13 +180,11 @@ const TournamentDetail = () => {
                   <CardTitle className="flex items-center justify-between">
                     Tournament Details
                     <span className={`px-4 py-2 rounded-full text-sm font-semibold ${
-                      tournament.status === 'Registration Open' 
+                      tournament.status === 'upcoming' 
                         ? 'bg-green-100 text-green-800' 
-                        : tournament.status === 'Completed'
-                        ? 'bg-gray-100 text-gray-800'
-                        : 'bg-yellow-100 text-yellow-800'
+                        : 'bg-gray-100 text-gray-800'
                     }`}>
-                      {tournament.status}
+                      {tournament.status === 'upcoming' ? 'Registration Open' : 'Completed'}
                     </span>
                   </CardTitle>
                 </CardHeader>
@@ -252,7 +199,7 @@ const TournamentDetail = () => {
                         <Users className="text-muted-foreground" size={20} />
                         <div>
                           <div className="font-semibold">Teams Registered</div>
-                          <div className="text-muted-foreground">{tournament.teamsRegistered}/{tournament.maxTeams}</div>
+                          <div className="text-muted-foreground">{tournament.registeredTeams || 0} teams</div>
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
@@ -265,11 +212,11 @@ const TournamentDetail = () => {
                     </div>
                   </div>
 
-                  {tournament.rules.length > 0 && (
+                  {tournament.rules && tournament.rules.trim().length > 0 && (
                     <div>
                       <h3 className="font-semibold mb-3">Tournament Rules</h3>
                       <ul className="space-y-2 text-muted-foreground">
-                        {tournament.rules.map((rule, index) => (
+                        {tournament.rules.split('\n').filter(r => r.trim()).map((rule, index) => (
                           <li key={index} className="flex items-start gap-2">
                             <span className="text-primary mt-1.5 text-xs">●</span>
                             <span>{rule}</span>
@@ -283,7 +230,7 @@ const TournamentDetail = () => {
             </div>
 
             {/* Registration Form */}
-            {tournament.status === 'Registration Open' && (
+            {tournament.status === 'upcoming' && (
               <div className="lg:col-span-1">
                 <Card className="sticky top-24">
                   <CardHeader>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,56 +6,23 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Plus, Edit, Trash2, Upload, User } from 'lucide-react';
-
-interface TeamMember {
-  id: string;
-  name: string;
-  role: string;
-  photo: string;
-  contact: string;
-  email: string;
-}
+import { 
+  getTeamMembers, 
+  addTeamMember, 
+  updateTeamMember as updateTeamMemberInStorage, 
+  deleteTeamMember as deleteTeamMemberFromStorage,
+  type TeamMember 
+} from '@/lib/localStorage';
 
 const AdminTeamManagement = () => {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
-  
-  // Mock data - will be replaced with Supabase data
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([
-    {
-      id: '1',
-      name: 'Arjun Kumar',
-      role: 'Founder & Tournament Director',
-      photo: '/placeholder.svg',
-      contact: '+91 9876543210',
-      email: 'arjun@esports.com'
-    },
-    {
-      id: '2', 
-      name: 'Priya Sharma',
-      role: 'Event Manager',
-      photo: '/placeholder.svg',
-      contact: '+91 9876543211',
-      email: 'priya@esports.com'
-    },
-    {
-      id: '3',
-      name: 'Rohit Singh',
-      role: 'Technical Lead',
-      photo: '/placeholder.svg', 
-      contact: '+91 9876543212',
-      email: 'rohit@esports.com'
-    },
-    {
-      id: '4',
-      name: 'Sneha Patel',
-      role: 'Community Manager',
-      photo: '/placeholder.svg',
-      contact: '+91 9876543213', 
-      email: 'sneha@esports.com'
-    }
-  ]);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+
+  useEffect(() => {
+    setTeamMembers(getTeamMembers());
+  }, []);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -81,11 +48,8 @@ const AdminTeamManagement = () => {
 
     if (editingMember) {
       // Update existing member
-      setTeamMembers(prev => prev.map(member => 
-        member.id === editingMember.id 
-          ? { ...member, ...formData }
-          : member
-      ));
+      updateTeamMemberInStorage(editingMember.id, formData);
+      setTeamMembers(getTeamMembers());
       toast({
         title: 'Success',
         description: 'Team member updated successfully'
@@ -97,7 +61,8 @@ const AdminTeamManagement = () => {
         ...formData,
         photo: formData.photo || '/placeholder.svg'
       };
-      setTeamMembers(prev => [...prev, newMember]);
+      addTeamMember(newMember);
+      setTeamMembers(getTeamMembers());
       toast({
         title: 'Success', 
         description: 'Team member added successfully'
@@ -123,7 +88,8 @@ const AdminTeamManagement = () => {
   };
 
   const handleDelete = (id: string) => {
-    setTeamMembers(prev => prev.filter(member => member.id !== id));
+    deleteTeamMemberFromStorage(id);
+    setTeamMembers(getTeamMembers());
     toast({
       title: 'Success',
       description: 'Team member deleted successfully'
