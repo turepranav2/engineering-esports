@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,112 +13,93 @@ import {
   XCircle, 
   Clock,
   FileText,
-  Calendar
+  Calendar,
+  RefreshCw
 } from 'lucide-react';
 
 interface Registration {
-  id: string;
-  teamName: string;
-  eventName: string;
-  playerNames: string[];
-  contactNumber: string;
+  id: number;
+  team_name: string;
+  tournament_name: string;
+  captain_name: string;
+  contact_number: string;
   email: string;
-  registrationDate: string;
-  paymentAmount: number;
-  paymentStatus: 'Paid' | 'Pending' | 'Failed';
-  paymentId?: string;
-  paymentDate?: string;
+  amount: number;
+  payment_status: string;
+  payment_id?: string;
+  order_id?: string;
+  created_at: string;
 }
 
 const AdminPaymentTracking = () => {
   const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Paid' | 'Pending' | 'Failed'>('All');
+  const [registrations, setRegistrations] = useState<Registration[]>([]);
 
-  // Mock data - will be replaced with Supabase data
-  const [registrations] = useState<Registration[]>([
-    {
-      id: '1',
-      teamName: 'Thunder Wolves',
-      eventName: 'BGMI Showdown 2025',
-      playerNames: ['Arjun Kumar', 'Vikash Singh', 'Rohit Sharma', 'Priya Patel'],
-      contactNumber: '+91 9876543210',
-      email: 'thunderwolves@gmail.com',
-      registrationDate: '2025-01-15',
-      paymentAmount: 249,
-      paymentStatus: 'Paid',
-      paymentId: 'pay_xyz123',
-      paymentDate: '2025-01-15'
-    },
-    {
-      id: '2',
-      teamName: 'Elite Squad',
-      eventName: 'Engineers Cup Championship',
-      playerNames: ['Sneha Reddy', 'Karan Mehta', 'Aditya Joshi', 'Neha Gupta'],
-      contactNumber: '+91 9876543211',
-      email: 'elitesquad@gmail.com',
-      registrationDate: '2025-01-16',
-      paymentAmount: 249,
-      paymentStatus: 'Pending'
-    },
-    {
-      id: '3',
-      teamName: 'Phoenix Gaming',
-      eventName: 'BGMI Showdown 2025',
-      playerNames: ['Rahul Kumar', 'Amit Singh', 'Pooja Sharma', 'Ravi Patel'],
-      contactNumber: '+91 9876543212',
-      email: 'phoenixgaming@gmail.com',
-      registrationDate: '2025-01-17',
-      paymentAmount: 249,
-      paymentStatus: 'Paid',
-      paymentId: 'pay_abc456',
-      paymentDate: '2025-01-17'
-    },
-    {
-      id: '4',
-      teamName: 'Storm Riders',
-      eventName: 'Engineers Cup Championship',
-      playerNames: ['Deepak Yadav', 'Sanjay Kumar', 'Priyanka Das', 'Mohit Agarwal'],
-      contactNumber: '+91 9876543213',
-      email: 'stormriders@gmail.com',
-      registrationDate: '2025-01-18',
-      paymentAmount: 249,
-      paymentStatus: 'Failed'
-    },
-    {
-      id: '5',
-      teamName: 'Cyber Warriors',
-      eventName: 'BGMI Showdown 2025',
-      playerNames: ['Ankush Sharma', 'Naveen Singh', 'Kritika Jain', 'Suresh Kumar'],
-      contactNumber: '+91 9876543214',
-      email: 'cyberwarriors@gmail.com',
-      registrationDate: '2025-01-19',
-      paymentAmount: 249,
-      paymentStatus: 'Pending'
+  useEffect(() => {
+    fetchRegistrations();
+  }, []);
+
+  const fetchRegistrations = async () => {
+    try {
+      const response = await fetch('http://localhost:3000/registrations');
+      const data = await response.json();
+      
+      const enriched = await Promise.all(
+        data.map(async (reg: any) => {
+          try {
+            const tRes = await fetch(`http://localhost:3000/tournaments/${reg.tournament_id}`);
+            const tournament = await tRes.json();
+            return { ...reg, tournament_name: tournament.name };
+          } catch {
+            return { ...reg, tournament_name: 'Unknown' };
+          }
+        })
+      );
+      setRegistrations(enriched);
+    } catch {
+      toast({ title: 'Error', description: 'Failed to fetch registrations', variant: 'destructive' });
     }
-  ]);
+  };
 
-  // Filter registrations
   const filteredRegistrations = registrations.filter(reg => {
-    const matchesSearch = reg.teamName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         reg.eventName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    const matchesSearch = reg.team_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         reg.tournament_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          reg.email.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'All' || reg.paymentStatus === statusFilter;
+    const matchesStatus = statusFilter === 'All' || reg.payment_status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
-  // Calculate stats
   const stats = {
     total: registrations.length,
-    paid: registrations.filter(r => r.paymentStatus === 'Paid').length,
-    pending: registrations.filter(r => r.paymentStatus === 'Pending').length,
-    failed: registrations.filter(r => r.paymentStatus === 'Failed').length,
+    paid: registrations.filter(r => r.payment_status === 'Paid').length,
+    pending: registrations.filter(r => r.payment_status === 'Pending').length,
+    failed: registrations.filter(r => r.payment_status === 'Failed').length,
     totalRevenue: registrations
-      .filter(r => r.paymentStatus === 'Paid')
-      .reduce((sum, r) => sum + r.paymentAmount, 0)
+      .filter(r => r.payment_status === 'Paid')
+      .reduce((sum, r) => sum + Number(r.amount), 0)
   };
 
-  const handleExportCSV = () => {
+  const handleExportCSV = async () => {
+    try {
+      const response = await fetch('http://localhost:3000/api/payments/export?format=csv');
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `payments-${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      toast({ title: 'Success', description: 'Data exported successfully' });
+    } catch {
+      toast({ title: 'Error', description: 'Failed to export', variant: 'destructive' });
+    }
+  };
+
+  const oldHandleExportCSV = () => {
     const csvData = [
       ['Team Name', 'Event', 'Contact', 'Email', 'Registration Date', 'Amount', 'Status', 'Payment ID', 'Payment Date'],
       ...filteredRegistrations.map(reg => [
@@ -184,10 +165,16 @@ const AdminPaymentTracking = () => {
           <p className="text-muted-foreground">Monitor registrations and payment status</p>
         </div>
         
-        <Button onClick={handleExportCSV}>
-          <Download className="h-4 w-4 mr-2" />
-          Export CSV
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={fetchRegistrations}>
+            <RefreshCw className="h-4 w-4 mr-2" />
+            Refresh
+          </Button>
+          <Button onClick={handleExportCSV}>
+            <Download className="h-4 w-4 mr-2" />
+            Export CSV
+          </Button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -304,31 +291,31 @@ const AdminPaymentTracking = () => {
                   <tr key={registration.id} className="border-b hover:bg-muted/50">
                     <td className="py-3 px-4">
                       <div>
-                        <p className="font-medium">{registration.teamName}</p>
+                        <p className="font-medium">{registration.team_name}</p>
                         <p className="text-sm text-muted-foreground">{registration.email}</p>
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <p className="font-medium">{registration.eventName}</p>
+                      <p className="font-medium">{registration.tournament_name}</p>
                     </td>
                     <td className="py-3 px-4">
-                      <p className="text-sm">{registration.contactNumber}</p>
+                      <p className="text-sm">{registration.contact_number}</p>
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-1 text-sm text-muted-foreground">
                         <Calendar className="h-4 w-4" />
-                        {registration.registrationDate}
+                        {new Date(registration.created_at).toLocaleDateString()}
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <p className="font-semibold">₹{registration.paymentAmount}</p>
+                      <p className="font-semibold">₹{registration.amount}</p>
                     </td>
                     <td className="py-3 px-4">
-                      {getStatusBadge(registration.paymentStatus)}
+                      {getStatusBadge(registration.payment_status as any)}
                     </td>
                     <td className="py-3 px-4">
                       <p className="text-sm text-muted-foreground">
-                        {registration.paymentId || '-'}
+                        {registration.payment_id || '-'}
                       </p>
                     </td>
                   </tr>

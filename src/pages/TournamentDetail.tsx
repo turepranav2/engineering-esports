@@ -6,7 +6,22 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { getTournamentById, addRegistration, type Tournament } from '@/lib/localStorage';
+import PaymentGateway from '@/components/PaymentGateway';
+
+interface Tournament {
+  id: string;
+  name: string;
+  date: string;
+  time: string;
+  location: string;
+  prizePool: string;
+  registrationFee: number;
+  description: string;
+  rules: string;
+  status: string;
+  poster: string;
+  registeredTeams?: number;
+}
 
 const TournamentDetail = () => {
   const { id } = useParams();
@@ -16,10 +31,42 @@ const TournamentDetail = () => {
   
   useEffect(() => {
     if (id) {
-      const tournamentData = getTournamentById(id);
-      setTournament(tournamentData);
+      fetchTournament(id);
     }
   }, [id]);
+
+  const fetchTournament = async (tournamentId: string) => {
+    try {
+      const response = await fetch(`http://localhost:3000/tournaments/${tournamentId}`);
+      const data = await response.json();
+      
+      const backendOrigin = `${window.location.protocol}//${window.location.hostname}:3000`;
+      const normalizedPoster = data.poster_url?.startsWith('http') 
+        ? data.poster_url 
+        : `${backendOrigin}/${data.poster_url?.replace(/^\/+/, '') || ''}`;
+
+      setTournament({
+        id: data.id,
+        name: data.name,
+        date: data.date,
+        time: data.time,
+        location: data.location,
+        prizePool: data.prize_pool,
+        registrationFee: data.registration_fee,
+        description: data.description,
+        rules: data.rules,
+        status: data.status,
+        poster: normalizedPoster,
+        registeredTeams: data.teams_registered || 0
+      });
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to load tournament',
+        variant: 'destructive'
+      });
+    }
+  };
   
   const [formData, setFormData] = useState({
     teamName: '',
@@ -34,6 +81,7 @@ const TournamentDetail = () => {
   });
 
   const [showPayment, setShowPayment] = useState(false);
+  const [orderId, setOrderId] = useState('');
 
   if (!tournament) {
     return (
@@ -51,7 +99,7 @@ const TournamentDetail = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     // Basic validation
@@ -67,57 +115,73 @@ const TournamentDetail = () => {
       return;
     }
 
-    // Show payment modal
+    // Create order ID
+    const newOrderId = `ORD${Date.now()}`;
+    setOrderId(newOrderId);
+    
+    // Show payment gateway
     setShowPayment(true);
   };
 
-  const handlePayment = () => {
+  const handlePaymentSuccess = async (paymentId: string) => {
     if (!tournament) return;
 
-    // Create registration record
-    const registration = {
-      id: Date.now().toString(),
-      tournamentId: tournament.id,
-      tournamentName: tournament.name,
-      teamName: formData.teamName,
-      playerNames: [
-        formData.captainName,
-        formData.player1,
-        formData.player2,
-        formData.player3,
-        formData.player4,
-        formData.player5
-      ].filter(name => name.trim()),
-      contactNumber: formData.contactNumber,
-      email: formData.email,
-      registrationDate: new Date().toISOString().split('T')[0],
-      paymentStatus: 'completed' as const,
-      amount: tournament.registrationFee,
-    };
+    try {
+      // Save registration to backend
+      const response = await fetch('http://localhost:3000/registrations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tournament_id: tournament.id,
+          team_name: formData.teamName,
+          captain_name: formData.captainName,
+          player1: formData.player1,
+          player2: formData.player2,
+          player3: formData.player3,
+          player4: formData.player4,
+          player5: formData.player5 || null,
+          contact_number: formData.contactNumber,
+          email: formData.email,
+          amount: tournament.registrationFee,
+          payment_status: 'Paid',
+          payment_id: paymentId,
+          order_id: orderId
+        })
+      });
 
-    // Save registration to localStorage
-    addRegistration(registration);
+      if (response.ok) {
+        toast({
+          title: "Registration Successful!",
+          description: "Your team has been registered successfully. See you at the battlefield!",
+        });
+        
+        // Reset form
+        setFormData({
+          teamName: '',
+          captainName: '',
+          player1: '',
+          player2: '',
+          player3: '',
+          player4: '',
+          player5: '',
+          contactNumber: '',
+          email: ''
+        });
+        setShowPayment(false);
+        navigate('/events');
+      }
+    } catch (error) {
+      toast({
+        title: 'Error',
+        description: 'Failed to save registration',
+        variant: 'destructive'
+      });
+    }
+  };
 
-    // Show success message
-    toast({
-      title: "Registration Successful!",
-      description: "Your team has been registered successfully. See you at the battlefield!",
-    });
-    
-    // Reset form and hide payment
-    setFormData({
-      teamName: '',
-      captainName: '',
-      player1: '',
-      player2: '',
-      player3: '',
-      player4: '',
-      player5: '',
-      contactNumber: '',
-      email: ''
-    });
+  const handlePaymentCancel = () => {
     setShowPayment(false);
-    navigate('/events');
+    setOrderId('');
   };
 
   return (
@@ -316,48 +380,15 @@ const TournamentDetail = () => {
         </div>
       </section>
 
-      {/* Payment Modal */}
-      {showPayment && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <Card className="w-full max-w-md">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <CreditCard size={20} />
-                Payment - ₹{tournament.registrationFee}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-muted-foreground">
-                Complete your team registration by making the payment of ₹{tournament.registrationFee}
-              </p>
-              
-              <div className="bg-muted p-4 rounded-lg">
-                <p className="font-medium">Payment Methods:</p>
-                <ul className="text-sm text-muted-foreground mt-1 space-y-1">
-                  <li>• UPI Payment</li>
-                  <li>• Debit/Credit Card</li>
-                  <li>• Net Banking</li>
-                </ul>
-              </div>
-
-              <div className="flex gap-3">
-                <Button 
-                  variant="outline" 
-                  onClick={() => setShowPayment(false)}
-                  className="flex-1"
-                >
-                  Cancel
-                </Button>
-                <Button 
-                  onClick={handlePayment}
-                  className="flex-1"
-                >
-                  Pay Now
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+      {/* Payment Gateway */}
+      {showPayment && tournament && (
+        <PaymentGateway
+          amount={tournament.registrationFee}
+          orderId={orderId}
+          teamName={formData.teamName}
+          onSuccess={handlePaymentSuccess}
+          onCancel={handlePaymentCancel}
+        />
       )}
     </div>
   );
