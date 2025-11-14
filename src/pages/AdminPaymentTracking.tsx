@@ -103,15 +103,15 @@ const AdminPaymentTracking = () => {
     const csvData = [
       ['Team Name', 'Event', 'Contact', 'Email', 'Registration Date', 'Amount', 'Status', 'Payment ID', 'Payment Date'],
       ...filteredRegistrations.map(reg => [
-        reg.teamName,
-        reg.eventName,
-        reg.contactNumber,
+        reg.team_name,
+        reg.tournament_name,
+        reg.contact_number,
         reg.email,
-        reg.registrationDate,
-        reg.paymentAmount,
-        reg.paymentStatus,
-        reg.paymentId || '',
-        reg.paymentDate || ''
+        reg.created_at,
+        reg.amount,
+        reg.payment_status,
+        reg.payment_id || '',
+        reg.created_at || ''
       ])
     ];
     
@@ -130,7 +130,7 @@ const AdminPaymentTracking = () => {
     });
   };
 
-  const getStatusIcon = (status: Registration['paymentStatus']) => {
+  const getStatusIcon = (status: Registration['payment_status']) => {
     switch (status) {
       case 'Paid':
         return <CheckCircle className="h-4 w-4 text-green-600" />;
@@ -141,7 +141,7 @@ const AdminPaymentTracking = () => {
     }
   };
 
-  const getStatusBadge = (status: Registration['paymentStatus']) => {
+  const getStatusBadge = (status: Registration['payment_status']) => {
     const variants = {
       Paid: 'bg-green-100 text-green-800',
       Pending: 'bg-yellow-100 text-yellow-800',
