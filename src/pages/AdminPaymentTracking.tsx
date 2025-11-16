@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { API_BASE, fetchJSON } from '@/lib/api';
 import { 
   Download, 
   Search, 
@@ -43,14 +44,12 @@ const AdminPaymentTracking = () => {
 
   const fetchRegistrations = async () => {
     try {
-      const response = await fetch('http://localhost:3000/registrations');
-      const data = await response.json();
+      const data = await fetchJSON(`${API_BASE}/registrations`);
       
       const enriched = await Promise.all(
         data.map(async (reg: any) => {
           try {
-            const tRes = await fetch(`http://localhost:3000/tournaments/${reg.tournament_id}`);
-            const tournament = await tRes.json();
+            const tournament = await fetchJSON(`${API_BASE}/tournaments/${reg.tournament_id}`);
             return { ...reg, tournament_name: tournament.name };
           } catch {
             return { ...reg, tournament_name: 'Unknown' };
@@ -83,7 +82,7 @@ const AdminPaymentTracking = () => {
 
   const handleExportCSV = async () => {
     try {
-      const response = await fetch('http://localhost:3000/api/payments/export?format=csv');
+      const response = await fetch(`${API_BASE}/api/payments/export?format=csv`);
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');

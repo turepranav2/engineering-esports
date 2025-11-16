@@ -12,8 +12,8 @@ datasource db {
 model Tournament {
   id                Int      @id @default(autoincrement())
   name              String   @db.VarChar(255)
-  date              DateTime @db.Date
-  time              String   @db.Time
+  date              DateTime
+  time              String
   location          String   @db.VarChar(255)
   prizePool         String   @db.VarChar(100) @map("prize_pool")
   registrationFee   Decimal  @db.Decimal(10, 2) @map("registration_fee")

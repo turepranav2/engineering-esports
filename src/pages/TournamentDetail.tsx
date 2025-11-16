@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { API_BASE, fetchJSON } from '@/lib/api';
 import PaymentGateway from '@/components/PaymentGateway';
 
 interface Tournament {
@@ -37,10 +38,8 @@ const TournamentDetail = () => {
 
   const fetchTournament = async (tournamentId: string) => {
     try {
-      const response = await fetch(`http://localhost:3000/tournaments/${tournamentId}`);
-      const data = await response.json();
-      
-      const backendOrigin = `${window.location.protocol}//${window.location.hostname}:3000`;
+      const data = await fetchJSON(`${API_BASE}/tournaments/${tournamentId}`);
+      const backendOrigin = API_BASE.replace(/\/$/, '');
       const normalizedPoster = data.poster_url?.startsWith('http') 
         ? data.poster_url 
         : `${backendOrigin}/${data.poster_url?.replace(/^\/+/, '') || ''}`;
@@ -128,7 +127,7 @@ const TournamentDetail = () => {
 
     try {
       // Save registration to backend
-      const response = await fetch('http://localhost:3000/registrations', {
+      const response = await fetch(`${API_BASE}/registrations`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

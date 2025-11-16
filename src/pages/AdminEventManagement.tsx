@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
+import { API_BASE, fetchJSON } from '@/lib/api';
 import { Plus, Edit, Trash2, Calendar, Trophy, MapPin, Upload, Users, Clock, Eye, CheckCircle, XCircle } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
@@ -41,7 +42,7 @@ interface Registration {
   payment_status: string;
 }
 
-const backendOrigin = `${window.location.protocol}//${window.location.hostname}:3000`;
+const backendOrigin = API_BASE.replace(/\/$/, '');
 
 const normalizePoster = (url: string | null | undefined) => {
   if (!url) return '';
@@ -98,8 +99,7 @@ const AdminEventManagement = () => {
 
   const fetchTournaments = async () => {
     try {
-      const res = await fetch('http://localhost:3000/tournaments');
-      const data = await res.json();
+      const data = await fetchJSON(`${API_BASE}/tournaments`);
       const normalized = data.map((t: any) => ({ ...t, poster_url: normalizePoster(t.poster_url) }));
       setTournaments(normalized);
     } catch {
@@ -109,8 +109,7 @@ const AdminEventManagement = () => {
 
   const fetchRegistrations = async () => {
     try {
-      const res = await fetch('http://localhost:3000/registrations');
-      const data = await res.json();
+      const data = await fetchJSON(`${API_BASE}/registrations`);
       setRegistrations(data);
     } catch {
       toast({ title: 'Error', description: 'Failed to fetch registrations', variant: 'destructive' });
@@ -134,14 +133,14 @@ const AdminEventManagement = () => {
     const payload = { ...formData, date: formattedDate };
     try {
       if (editingEvent) {
-        await fetch(`http://localhost:3000/tournaments/${editingEvent.id}`, {
+        await fetch(`${API_BASE}/tournaments/${editingEvent.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         toast({ title: 'Success', description: 'Tournament updated successfully' });
       } else {
-        await fetch('http://localhost:3000/tournaments', {
+        await fetch(`${API_BASE}/tournaments`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -194,7 +193,7 @@ const AdminEventManagement = () => {
 
   const handleDelete = async (id: string) => {
     try {
-      await fetch(`http://localhost:3000/tournaments/${id}`, { method: 'DELETE' });
+      await fetch(`${API_BASE}/tournaments/${id}`, { method: 'DELETE' });
       toast({ title: 'Success', description: 'Tournament deleted successfully' });
       fetchTournaments();
     } catch {
@@ -234,7 +233,7 @@ const AdminEventManagement = () => {
       return;
     }
     try {
-      await fetch(`http://localhost:3000/registrations/${regFormData.id}`, {
+      await fetch(`${API_BASE}/registrations/${regFormData.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(regFormData)
@@ -323,7 +322,7 @@ const AdminEventManagement = () => {
                     const formDataFile = new FormData();
                     formDataFile.append('photo', file);
                     try {
-                      const res = await fetch('http://localhost:3000/upload', { method: 'POST', body: formDataFile });
+                      const res = await fetch(`${API_BASE}/upload`, { method: 'POST', body: formDataFile });
                       const data = await res.json();
                       if (!res.ok || !data.url) {
                         toast({ title: 'Error', description: data.error || 'Failed to upload poster', variant: 'destructive' });
