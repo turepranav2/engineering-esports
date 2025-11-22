@@ -52,6 +52,19 @@ app.get('/health', (req, res) => {
   });
 });
 
+// Root: redirect to frontend or show helpful message
+app.get('/', (req, res) => {
+  // If frontend URL is configured, redirect there; otherwise return basic JSON
+  if (env.FRONTEND_URL) {
+    return res.redirect(env.FRONTEND_URL);
+  }
+
+  return res.json({
+    success: true,
+    data: { message: 'Engineers Esports Backend. Visit the frontend at / or set FRONTEND_URL.' },
+  });
+});
+
 // API Routes
 app.use('/tournaments', tournamentRoutes);
 app.use('/registrations', registrationRoutes);

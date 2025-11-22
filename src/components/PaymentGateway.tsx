@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { QrCode, CheckCircle, XCircle, Clock, CreditCard, Smartphone } from 'lucide-react';
+import { CreditCard, CheckCircle, XCircle, Clock } from 'lucide-react';
+import { API_BASE } from '@/lib/api';
 
 interface PaymentGatewayProps {
   amount: number;
@@ -12,18 +13,24 @@ interface PaymentGatewayProps {
   onCancel: () => void;
 }
 
+declare global {
+  interface Window {
+    Cashfree: any;
+  }
+}
+
 const PaymentGateway = ({ amount, orderId, teamName, onSuccess, onCancel }: PaymentGatewayProps) => {
   const { toast } = useToast();
   const [paymentStatus, setPaymentStatus] = useState<'pending' | 'processing' | 'success' | 'failed'>('pending');
-  const [upiQrCode, setUpiQrCode] = useState('');
-  const [upiId, setUpiId] = useState('');
-  const [paymentId, setPaymentId] = useState('');
+  const [sessionToken, setSessionToken] = useState('');
+  const [paymentSessionId, setPaymentSessionId] = useState('');
   const [timeLeft, setTimeLeft] = useState(600); // 10 minutes timer
+  const [isInitializing, setIsInitializing] = useState(true);
 
   useEffect(() => {
-    // Generate UPI payment link and QR code
-    generateUpiPayment();
-    
+    // Load Cashfree SDK
+    loadCashfreeSDK();
+
     // Start countdown timer
     const timer = setInterval(() => {
       setTimeLeft(prev => {
@@ -39,56 +46,87 @@ const PaymentGateway = ({ amount, orderId, teamName, onSuccess, onCancel }: Paym
     return () => clearInterval(timer);
   }, []);
 
-  const generateUpiPayment = async () => {
+  const loadCashfreeSDK = async () => {
+    // Load Cashfree SDK script
+    const script = document.createElement('script');
+    script.src = 'https://sdk.cashfree.com/js/cashfree.js';
+    script.async = true;
+    script.onload = () => {
+      initializeCashfree();
+    };
+    script.onerror = () => {
+      toast({
+        title: 'Error',
+        description: 'Failed to load payment gateway',
+        variant: 'destructive',
+      });
+      setIsInitializing(false);
+    };
+    document.head.appendChild(script);
+  };
+
+  const initializeCashfree = async () => {
     try {
-      const response = await fetch('http://localhost:3000/api/payment/create', {
+      setIsInitializing(true);
+      
+      // Create payment order
+      const response = await fetch(`${API_BASE}/api/payment/create`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderId,
           amount,
-          teamName
-        })
+          teamName,
+        }),
       });
 
       const data = await response.json();
-      if (data.success) {
-        setUpiQrCode(data.qrCode);
-        setUpiId(data.upiId);
-        setPaymentId(data.paymentId);
-        // Start polling for payment status
-        startPaymentStatusPolling(data.paymentId);
+      
+      if (!data.success || !data.data.sessionToken) {
+        throw new Error(data.message || 'Failed to create payment session');
       }
-    } catch (error) {
+
+      setSessionToken(data.data.sessionToken);
+      setPaymentSessionId(data.data.paymentSessionId);
+      setIsInitializing(false);
+    } catch (error: any) {
       toast({
         title: 'Error',
-        description: 'Failed to initialize payment',
-        variant: 'destructive'
+        description: error.message || 'Failed to initialize payment',
+        variant: 'destructive',
       });
+      setIsInitializing(false);
     }
   };
 
-  const startPaymentStatusPolling = (paymentId: string) => {
-    const pollInterval = setInterval(async () => {
-      try {
-        const response = await fetch(`http://localhost:3000/api/payment/status/${paymentId}`);
-        const data = await response.json();
-        
-        if (data.status === 'success') {
-          clearInterval(pollInterval);
-          setPaymentStatus('success');
-          setTimeout(() => onSuccess(paymentId), 2000);
-        } else if (data.status === 'failed') {
-          clearInterval(pollInterval);
-          setPaymentStatus('failed');
-        }
-      } catch (error) {
-        console.error('Polling error:', error);
-      }
-    }, 3000); // Poll every 3 seconds
+  const handlePaymentClick = async () => {
+    if (!sessionToken || !window.Cashfree) {
+      toast({
+        title: 'Error',
+        description: 'Payment gateway not initialized',
+        variant: 'destructive',
+      });
+      return;
+    }
 
-    // Clear polling after 10 minutes
-    setTimeout(() => clearInterval(pollInterval), 600000);
+    setPaymentStatus('processing');
+
+    try {
+      const checkoutOptions = {
+        paymentSessionId: sessionToken,
+        redirectTarget: '_self',
+      };
+
+      // Initialize Cashfree checkout
+      await window.Cashfree?.Checkout?.redirect?.(checkoutOptions);
+    } catch (error) {
+      setPaymentStatus('failed');
+      toast({
+        title: 'Error',
+        description: 'Failed to open payment page',
+        variant: 'destructive',
+      });
+    }
   };
 
   const handlePaymentTimeout = () => {
@@ -96,53 +134,40 @@ const PaymentGateway = ({ amount, orderId, teamName, onSuccess, onCancel }: Paym
     toast({
       title: 'Payment Timeout',
       description: 'Payment session expired. Please try again.',
-      variant: 'destructive'
+      variant: 'destructive',
     });
   };
 
   const handleManualVerification = async () => {
     setPaymentStatus('processing');
     try {
-      const response = await fetch('http://localhost:3000/api/payment/verify', {
+      const response = await fetch(`${API_BASE}/api/payment/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentId, orderId })
+        body: JSON.stringify({ orderId }),
       });
 
       const data = await response.json();
+      
       if (data.success) {
         setPaymentStatus('success');
-        setTimeout(() => onSuccess(paymentId), 2000);
+        setTimeout(() => onSuccess(data.data.id), 2000);
       } else {
         setPaymentStatus('failed');
         toast({
-          title: 'Payment Not Found',
+          title: 'Payment Not Completed',
           description: 'Payment verification failed. Please try again.',
-          variant: 'destructive'
+          variant: 'destructive',
         });
       }
-    } catch (error) {
+    } catch (error: any) {
       setPaymentStatus('failed');
       toast({
         title: 'Error',
-        description: 'Failed to verify payment',
-        variant: 'destructive'
+        description: error.message || 'Failed to verify payment',
+        variant: 'destructive',
       });
     }
-  };
-
-  const openUpiApp = (app: string) => {
-    const upiLink = `upi://pay?pa=${upiId}&pn=EESports&am=${amount}&cu=INR&tn=Registration%20${orderId}`;
-    
-    const appLinks: { [key: string]: string } = {
-      phonepe: `phonepe://pay?${upiLink.split('?')[1]}`,
-      gpay: `tez://upi/pay?${upiLink.split('?')[1]}`,
-      paytm: `paytmmp://pay?${upiLink.split('?')[1]}`,
-      default: upiLink
-    };
-
-    window.location.href = appLinks[app] || appLinks.default;
-    setPaymentStatus('processing');
   };
 
   const formatTime = (seconds: number) => {
@@ -206,121 +231,53 @@ const PaymentGateway = ({ amount, orderId, teamName, onSuccess, onCancel }: Paym
                 </div>
               </div>
 
-              {/* QR Code Section */}
-              <div className="text-center space-y-4">
-                <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                  <QrCode className="h-5 w-5" />
-                  <span className="font-medium">Scan QR Code to Pay</span>
+              {isInitializing ? (
+                <div className="text-center py-8">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+                  <p className="text-muted-foreground">Loading payment gateway...</p>
                 </div>
-                
-                {upiQrCode ? (
-                  <div className="bg-white p-6 rounded-lg inline-block border-2 border-primary/20">
-                    <img 
-                      src={upiQrCode} 
-                      alt="UPI QR Code" 
-                      className="w-64 h-64 mx-auto"
-                    />
+              ) : (
+                <>
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <p className="text-sm text-blue-900">
+                      🔒 Your payment is secured by Cashfree Payment Gateway. Click "Pay Now" to proceed with secure payment.
+                    </p>
                   </div>
-                ) : (
-                  <div className="bg-muted w-64 h-64 mx-auto rounded-lg flex items-center justify-center">
-                    <div className="animate-pulse">Generating QR Code...</div>
-                  </div>
-                )}
 
-                <p className="text-sm text-muted-foreground">
-                  Scan this QR code with any UPI app to complete payment
-                </p>
-              </div>
-
-              {/* UPI Apps Quick Pay */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                  <Smartphone className="h-5 w-5" />
-                  <span className="font-medium">Or Pay with UPI App</span>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-3">
-                  <Button 
-                    variant="outline" 
-                    onClick={() => openUpiApp('phonepe')}
-                    className="h-auto py-4 flex flex-col items-center gap-2"
-                  >
-                    <div className="text-purple-600 font-bold text-lg">PhonePe</div>
-                    <span className="text-xs text-muted-foreground">Pay via PhonePe</span>
-                  </Button>
-                  
-                  <Button 
-                    variant="outline" 
-                    onClick={() => openUpiApp('gpay')}
-                    className="h-auto py-4 flex flex-col items-center gap-2"
-                  >
-                    <div className="text-blue-600 font-bold text-lg">Google Pay</div>
-                    <span className="text-xs text-muted-foreground">Pay via GPay</span>
-                  </Button>
-                  
-                  <Button 
-                    variant="outline" 
-                    onClick={() => openUpiApp('paytm')}
-                    className="h-auto py-4 flex flex-col items-center gap-2"
-                  >
-                    <div className="text-cyan-600 font-bold text-lg">Paytm</div>
-                    <span className="text-xs text-muted-foreground">Pay via Paytm</span>
-                  </Button>
-                  
-                  <Button 
-                    variant="outline" 
-                    onClick={() => openUpiApp('default')}
-                    className="h-auto py-4 flex flex-col items-center gap-2"
-                  >
-                    <div className="font-bold text-lg">Other UPI</div>
-                    <span className="text-xs text-muted-foreground">Any UPI App</span>
-                  </Button>
-                </div>
-              </div>
-
-              {/* UPI ID Display */}
-              {upiId && (
-                <div className="bg-muted p-4 rounded-lg">
-                  <p className="text-sm text-muted-foreground mb-2">Manual UPI ID</p>
-                  <div className="flex items-center justify-between bg-background p-3 rounded border">
-                    <code className="text-sm font-mono">{upiId}</code>
+                  {/* Action Buttons */}
+                  <div className="flex gap-3 pt-4 border-t">
                     <Button 
-                      size="sm" 
-                      variant="ghost"
-                      onClick={() => {
-                        navigator.clipboard.writeText(upiId);
-                        toast({ title: 'Copied!', description: 'UPI ID copied to clipboard' });
-                      }}
+                      variant="outline" 
+                      onClick={onCancel}
+                      className="flex-1"
+                      disabled={paymentStatus === 'processing'}
                     >
-                      Copy
+                      Cancel
+                    </Button>
+                    <Button 
+                      onClick={handlePaymentClick}
+                      className="flex-1"
+                      disabled={paymentStatus === 'processing'}
+                    >
+                      {paymentStatus === 'processing' ? 'Processing...' : 'Pay Now'}
                     </Button>
                   </div>
-                </div>
+
+                  <div className="flex gap-2 pt-2">
+                    <Button 
+                      variant="outline" 
+                      onClick={handleManualVerification}
+                      className="flex-1 text-sm"
+                    >
+                      Verify Payment
+                    </Button>
+                  </div>
+
+                  <p className="text-xs text-center text-muted-foreground">
+                    After completing payment on Cashfree, click "Verify Payment" to confirm.
+                  </p>
+                </>
               )}
-
-              {/* Action Buttons */}
-              <div className="flex gap-3 pt-4 border-t">
-                <Button 
-                  variant="outline" 
-                  onClick={onCancel}
-                  className="flex-1"
-                  disabled={paymentStatus === 'processing'}
-                >
-                  Cancel
-                </Button>
-                <Button 
-                  onClick={handleManualVerification}
-                  className="flex-1"
-                  disabled={paymentStatus === 'processing'}
-                >
-                  {paymentStatus === 'processing' ? 'Verifying...' : 'I Have Paid'}
-                </Button>
-              </div>
-
-              <p className="text-xs text-center text-muted-foreground">
-                Payment will be automatically verified once completed. 
-                Click "I Have Paid" if auto-verification doesn't work.
-              </p>
             </>
           )}
         </CardContent>

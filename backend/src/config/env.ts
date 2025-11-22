@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import path from 'path';
 
 dotenv.config();
 
@@ -14,14 +15,21 @@ export const env = {
   JWT_SECRET: process.env.JWT_SECRET || '',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
 
-  // File Upload
-  UPLOAD_DIR: process.env.UPLOAD_DIR || './uploads',
+  // Cloudinary
+  CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME || '',
+  CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY || '',
+  CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET || '',
 
-  // Payment
-  UPI_ID: process.env.UPI_ID || '',
+  // Cashfree Payment Gateway
+  CASHFREE_CLIENT_ID: process.env.CASHFREE_CLIENT_ID || '',
+  CASHFREE_CLIENT_SECRET: process.env.CASHFREE_CLIENT_SECRET || '',
+  CASHFREE_MODE: process.env.CASHFREE_MODE || 'TEST',
 
   // Frontend
   FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:8080',
+
+  // Uploads
+  UPLOAD_DIR: process.env.UPLOAD_DIR || path.resolve(__dirname, '..', '..', 'uploads'),
 
   // Email (for future use)
   SMTP_HOST: process.env.SMTP_HOST,

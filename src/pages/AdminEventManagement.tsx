@@ -323,14 +323,16 @@ const AdminEventManagement = () => {
                     formDataFile.append('photo', file);
                     try {
                       const res = await fetch(`${API_BASE}/upload`, { method: 'POST', body: formDataFile });
-                      const data = await res.json();
-                      if (!res.ok || !data.url) {
-                        toast({ title: 'Error', description: data.error || 'Failed to upload poster', variant: 'destructive' });
+                      const body = await res.json();
+                      const fileUrl = body?.data?.url;
+                      if (!res.ok || !fileUrl) {
+                        toast({ title: 'Error', description: body?.error || 'Failed to upload poster', variant: 'destructive' });
                         return;
                       }
-                      const poster = data.url.startsWith('http') ? data.url : `${backendOrigin}/${data.url.replace(/^\/+/, '')}`;
+                      const poster = fileUrl.startsWith('http') ? fileUrl : `${backendOrigin}/${fileUrl.replace(/^\/+/, '')}`;
                       handleInputChange('poster_url', poster);
-                    } catch {
+                    } catch (err) {
+                      console.error('Upload error', err);
                       toast({ title: 'Error', description: 'Failed to upload poster', variant: 'destructive' });
                     }
                   }} />

@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
 import { ApiResponse } from '../middleware/error.middleware';
-import { env } from '../config/env';
 
 export const uploadFile = async (
   req: Request,
@@ -17,13 +16,16 @@ export const uploadFile = async (
       return;
     }
 
-    const fileUrl = `/uploads/${req.file.filename}`;
+    // req.file is provided by Cloudinary storage middleware
+    // It contains the secure_url from Cloudinary
+    const fileUrl = (req.file as any).secure_url || (req.file as any).path;
     const response: ApiResponse = {
       success: true,
       data: {
         url: fileUrl,
-        filename: req.file.filename,
+        filename: req.file.originalname,
         size: req.file.size,
+        cloudinaryPublicId: (req.file as any).public_id,
       },
       message: 'File uploaded successfully',
     };
